@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vmegate</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👽</text></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#fff;--card:#fff7fb;--ink:#17121a;--mute:#6b5f70;--pink:#ff2e8b;--pink-d:#d1186d;--soft:#ffe0ef;--line:#f3c9de}
+:root[data-theme=dark]{--bg:#16111a;--card:#221a28;--ink:#f7f1f9;--mute:#b3a6ba;--pink:#ff5aa5;--pink-d:#ff86bd;--soft:#3a2133;--line:#4a2d42}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Fredoka,system-ui,sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+.logo{font-size:26px;font-weight:600;color:var(--pink)}
+.btn{background:var(--pink);color:#fff;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--pink-d)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.sm{padding:5px 12px;font-size:14px}
+input{width:100%;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg)}
+input:focus,button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px}
+.hero{text-align:center;padding:40px 0 24px}
+.hero h1{font-size:44px;margin:0 0 6px;color:var(--pink)}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+.tabs .btn.on{background:var(--pink);color:#fff;border-color:var(--pink)}
+form{display:grid;gap:12px;max-width:380px;margin:0 auto}
+.err{color:#c1121f;min-height:1.4em;text-align:center}
+:root[data-theme=dark] .err{color:#ff8a94}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.tile h3{margin:0 0 4px}.tile p{margin:0;color:var(--mute);font-size:15px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px dashed var(--line)}
+.row:last-child{border:0}
+code{background:var(--soft);padding:3px 10px;border-radius:8px;letter-spacing:1px}
+.hide{display:none}
+@media (prefers-reduced-motion:no-preference){.btn{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">👽 vmegate</div>
+    <div>
+      <button class="btn ghost sm" id="theme" aria-label="Toggle light/dark mode">🌙</button>
+      <button class="btn ghost sm hide" id="logout">Log out</button>
+    </div>
+  </header>
+  <main id="app"></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ====== DÁN 2 GIÁ TRỊ TỪ SUPABASE VÀO ĐÂY (Project Settings > API) ======
+const SUPABASE_URL = "https://tuotpetrqqvzuheeiskl.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_eIO3t_RDfyi2TFlZVFo79Q_jg4R9sR3";
+// =========================================================================
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = s => document.querySelector(s);
+const app = $("#app"), logoutBtn = $("#logout");
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Dark mode
+function setTheme(t){document.documentElement.dataset.theme=t;$("#theme").textContent=t==="dark"?"☀️":"🌙";try{localStorage.setItem("theme",t)}catch(e){}}
+let saved=null;try{saved=localStorage.getItem("theme")}catch(e){}
+setTheme(saved||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+$("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+
+// Login screen
+function showLogin(msg=""){
+  logoutBtn.classList.add("hide");
+  app.innerHTML=`
+  <section class="hero"><h1>vmegate</h1><p>Practice IELTS every day with your teacher.</p></section>
+  <div class="tabs">
+    <button class="btn ghost on" data-t="s">Student</button>
+    <button class="btn ghost" data-t="t">Teacher</button>
+  </div>
+  <form id="fs"><input id="code" placeholder="Enter your code" autocomplete="off" required>
+    <button class="btn">Start learning</button></form>
+  <form id="ft" class="hide"><input id="em" type="email" placeholder="Email" required>
+    <input id="pw" type="password" placeholder="Password" required><button class="btn">Log in</button></form>
+  <p class="err" id="err">${msg}</p>`;
+  document.querySelectorAll(".tabs .btn").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".tabs .btn").forEach(x=>x.classList.toggle("on",x===b));
+    $("#fs").classList.toggle("hide",b.dataset.t!=="s");$("#ft").classList.toggle("hide",b.dataset.t!=="t");$("#err").textContent="";
+  });
+  $("#fs").onsubmit=async e=>{e.preventDefault();await studentLogin($("#code").value)};
+  $("#ft").onsubmit=async e=>{e.preventDefault();
+    const {error}=await db.auth.signInWithPassword({email:$("#em").value,password:$("#pw").value});
+    if(error)$("#err").textContent="Wrong email or password. Please check and try again.";else showTeacher()};
+}
+
+// Student
+async function studentLogin(code){
+  const {data,error}=await db.rpc("student_login",{p_code:code});
+  if(error||!data){try{localStorage.removeItem("code")}catch(e){};return showLogin("Invalid code. Ask your teacher for a new one.")}
+  try{localStorage.setItem("code",code)}catch(e){}
+  history.replaceState(null,"",location.pathname);
+  showStudent(data);
+}
+function showStudent(s){
+  logoutBtn.classList.remove("hide");
+  const tile=(i,t,d)=>`<div class="card tile"><h3>${i} ${t}</h3><p>${d}</p></div>`;
+  app.innerHTML=`<h2>Hi ${esc(s.name)}! 👋</h2><div class="grid">
+    ${tile("📚","Lessons","No lessons yet.")}${tile("📝","Homework","No homework assigned yet.")}
+    ${tile("✏️","Practice","Coming soon.")}${tile("🎁","Extra materials","Coming soon.")}</div>`;
+}
+
+// Teacher
+const genCode=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(12));
+  return [...r].map(n=>a[n%a.length]).join("").replace(/(.{4})(.{4})(.{4})/,"$1-$2-$3")};
+async function showTeacher(){
+  logoutBtn.classList.remove("hide");
+  const {data:{session}}=await db.auth.getSession(); if(!session)return showLogin();
+  const {data:list,error}=await db.from("students").select("*").order("created_at");
+  if(error)return showLogin("Could not load students: "+error.message);
+  app.innerHTML=`<h2>My students</h2>
+  <form id="add" style="display:flex;gap:8px;max-width:none;margin:0 0 16px"><input id="nm" placeholder="New student name" required><button class="btn">Add</button></form>
+  <div class="card">${list.length?list.map(s=>`<div class="row"><b>${esc(s.name)}</b><code>${s.code}</code>
+    <span><button class="btn ghost sm" data-a="link" data-id="${s.id}">Copy link</button>
+    <button class="btn ghost sm" data-a="new" data-id="${s.id}">New code</button>
+    <button class="btn ghost sm" data-a="del" data-id="${s.id}">Delete</button></span></div>`).join(""):"No students yet. Add your first one above."}</div>
+  <p class="err" id="err"></p>`;
+  $("#add").onsubmit=async e=>{e.preventDefault();
+    const {error}=await db.from("students").insert({name:$("#nm").value.trim(),code:genCode()});
+    error?$("#err").textContent="Could not add the student. Please try again.":showTeacher()};
+  app.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{
+    const s=list.find(x=>x.id===b.dataset.id),a=b.dataset.a;
+    if(a==="link"){await navigator.clipboard.writeText(location.origin+location.pathname+"?code="+s.code);b.textContent="Copied ✓";return}
+    if(a==="new")await db.from("students").update({code:genCode()}).eq("id",s.id);
+    if(a==="del"&&confirm("Delete "+s.name+"?"))await db.from("students").delete().eq("id",s.id);
+    showTeacher()});
+}
+
+// Logout
+logoutBtn.onclick=async()=>{await db.auth.signOut();try{localStorage.removeItem("code")}catch(e){};showLogin()};
+
+// Start
+(async()=>{
+  const {data:{session}}=await db.auth.getSession();
+  if(session)return showTeacher();
+  let c=new URLSearchParams(location.search).get("code");
+  if(!c){try{c=localStorage.getItem("code")}catch(e){}}
+  c?studentLogin(c):showLogin();
+})();
+</script>
+</body>
+</html>
